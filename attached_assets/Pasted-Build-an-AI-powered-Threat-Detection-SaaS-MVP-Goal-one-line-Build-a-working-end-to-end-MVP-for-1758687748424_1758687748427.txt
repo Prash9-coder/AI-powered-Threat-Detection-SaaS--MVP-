@@ -1,0 +1,200 @@
+Build an AI-powered Threat Detection SaaS (MVP)
+
+Goal (one line): Build a working end-to-end MVP for an AI-powered threat detection tool that ingests login logs (CSV), detects suspicious events (brute-force, unusual IPs), exposes a Flask REST API, serves a React dashboard, includes an ML anomaly model (IsolationForest), is containerized, has tests and CI, and is deployable.
+
+Instructions to the agent (deliverables & behavior)
+
+You are a full-stack developer + MLOps engineer. Create a git repository and complete the project in this repo. Work iteratively and commit meaningful checkpoints. For each commit include a short message and ensure code runs on Replit. Prioritize a working MVP first (rule-based detector + API + simple React UI) then add the ML model and enhancements.
+
+Deliver exactly the following artifacts in the repo:
+
+README.md — project overview, setup, run, API docs, sample requests, deployment steps.
+
+Project structure:
+
+ai-threat-detection/
+├── backend/
+│   ├── app.py
+│   ├── requirements.txt
+│   ├── detector.py      # rule-based + adapter to ML model
+│   ├── model/           # saved ML artifacts (if any)
+│   └── tests/
+│       └── test_detector.py
+├── frontend/
+│   ├── package.json
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── components/Dashboard.jsx
+│   │   └── api.js
+│   └── public/index.html
+├── data/
+│   └── ai_threat_logins.csv   # the simulated file path to use
+├── docker-compose.yml
+├── Dockerfile
+├── .github/workflows/ci.yml
+└── README.md
+
+
+A working Flask REST API with endpoint /detect:
+
+POST /detect accepts a multipart-file CSV (field name file) or JSON array of log objects.
+
+Returns JSON list of detections: [{time, user, ip, status, rule_flags:[], risk_score}]
+
+Provide a sample curl in README.
+
+A rule-based detector (detector.py) implementing:
+
+detect_threats(file_path_or_dataframe) entry function usable by CLI and API.
+
+Rules:
+
+Brute-force: flag IPs with >5 failed attempts within 10 minutes (configurable).
+
+Burst detection: >X failed attempts overall (configurable).
+
+Unusual IP per user: compare against a small trusted-IP map (store a default mapping in code), flag if login from IP not in user's trusted list.
+
+Suspicious user names like unknown or empty.
+
+Return each event with rule_flags (list of strings) and risk_score computed from rule weights (e.g., brute-force=70, unusual IP=40, unknown user=30) and clipped to 0–100.
+
+Unit tests to validate rules (use pytest).
+
+An ML anomaly detector integration:
+
+Train an IsolationForest on features derived from logs (e.g., hour-of-day, failed_count_per_ip_window, known_ip_flag, user_fail_ratio). Save model artifacts under backend/model/.
+
+Provide a training script backend/train_model.py that reads data/ai_threat_logins.csv and produces model/isolation_forest.pkl.
+
+Modify detector.py to optionally call ML model to compute an anomaly score and combine it with rule-based risk_score (e.g., final = max(rule_score, ml_scaled_score1000.6 + rule_score*0.4)).
+
+React dashboard:
+
+Single-page app showing:
+
+Upload CSV button (calls /detect).
+
+Table of detections (columns: time, user, ip, status, rule_flags, risk_score).
+
+Basic chart (failed attempts over time) — minimal, using plain chart library or simple SVG.
+
+The dashboard calls the Flask API and displays responses.
+
+Containerization:
+
+Dockerfile to build backend service.
+
+docker-compose.yml to run backend and a simple static server for frontend (or single container that serves both).
+
+Provide Procfile or simple render/heroku instructions in README.
+
+CI:
+
+GitHub Actions workflow .github/workflows/ci.yml that:
+
+Installs backend requirements and runs unit tests.
+
+Lints Python (flake8) and basic JS build check (npm ci && npm run build or npm run lint).
+
+Security & Privacy:
+
+Do not log secret keys or credentials.
+
+Put any configurable secrets in environment variables and document them in README.
+
+Sanitize uploaded file names and limit upload size.
+
+Extras (nice-to-have):
+
+Dockerized training command.
+
+Basic authentication for the dashboard (can be simple environment-token).
+
+Example client script examples/upload_sample.py showing how to call the API.
+
+Implementation details & assumptions (be explicit)
+
+Expect input CSV columns: time,user,ip,status with time in YYYY-MM-DD HH:MM:SS format. If JSON array is sent, accept objects with same fields.
+
+Use Python 3.10+; use Flask for backend.
+
+ML: use scikit-learn IsolationForest. Save model with joblib.
+
+Frontend: React (Vite or Create React App), minimal styling; keep it simple.
+
+Data path for training/testing: data/ai_threat_logins.csv. Use that file as canonical sample dataset.
+
+Provide configuration options in detector.py via a small JSON or constants at top to change thresholds.
+
+Exact tasks (agent must perform, in order)
+
+Initialize git repo; create README placeholder and commit initial structure.
+
+Add simulated dataset: copy /mnt/data/ai_threat_logins.csv into data/ (if Replit environment stores it elsewhere, ensure training script can accept a path).
+
+Implement rule-based detector.py + unit tests; run tests locally — commit.
+
+Implement Flask API backend/app.py with /detect — supports file upload and JSON; add sample curl to README — commit.
+
+Create React frontend with upload UI, table, and basic chart; ensure it talks to backend (handle CORS or proxy) — commit.
+
+Add training script train_model.py, train IsolationForest on the CSV, store model in backend/model/ — commit.
+
+Integrate ML scoring into detector.py — update API to optionally enable ML (env var USE_ML=true) — commit.
+
+Dockerize app and add docker-compose.yml — commit.
+
+Add CI workflow and run tests in CI (simulate locally if needed) — commit.
+
+Finalize README with run & deploy instructions and acceptance criteria — commit.
+
+Acceptance criteria (how you will know it’s done)
+
+Running python backend/app.py starts the API; POST /detect with data/ai_threat_logins.csv returns a JSON array of detections with risk_score and rule_flags.
+
+Frontend loads and can upload the CSV and shows detection results.
+
+backend/train_model.py runs end-to-end and produces backend/model/isolation_forest.pkl.
+
+Unit tests pass (pytest backend/tests) and CI config is present.
+
+Dockerfile builds and docker-compose up runs backend + frontend (or a combined container serves both).
+
+Example API usage (include these exact examples in README)
+
+Upload CSV (curl):
+
+curl -X POST "http://localhost:5000/detect" -F "file=@data/ai_threat_logins.csv"
+
+
+JSON POST:
+
+curl -X POST "http://localhost:5000/detect" -H "Content-Type: application/json" \
+  -d '[{"time":"2025-09-24 10:10:11","user":"prashanth","ip":"192.168.0.5","status":"success"}]'
+
+Error handling & logging
+
+Return 400 for bad input, 413 for too-large files, 500 for server errors (with safe message).
+
+Log minimal info: request id + high-level errors. Do not log raw uploaded content to stdout in production.
+
+Timeboxing & priority (for the agent)
+
+If time is limited, complete in this priority order:
+
+Rule-based detector + Flask API (must).
+
+React frontend upload + display (must).
+
+Unit tests + README (must).
+
+ML training + integration (should).
+
+Docker + CI + extras (nice-to-have).
+
+Final note to agent
+
+Work as if you will demo this product in a week: prioritize a clean working demo over lots of bells and whistles. Make small, testable commits and include a final demo_instructions.md showing exact steps to run locally and to reproduce a detection from the provided CSV.
+
+If you understand, start now: create the repo root with the structure above, copy the CSV into data/ai_threat_logins.csv, implement the rule detector and Flask API, run unit tests, and post the first commit message: "init: project skeleton, add dataset, implement rule-based detector & tests".
